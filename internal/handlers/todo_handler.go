@@ -96,9 +96,11 @@ func NewGetAllTodosHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 // @Produce      json
 // @Param        id    path      int    true  "Todo ID"
 // @Success      200   {object}  models.Todo
+// @Failure      401   {object}  ErrorResponse
 // @Failure      404   {object}  ErrorResponse
 // @Failure      422   {object}  ErrorResponse
 // @Failure      500   {object}  ErrorResponse
+// @Security     BearerAuth
 // @Router       /todo/{id} [get]
 func NewGetTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
@@ -177,9 +179,11 @@ func NewUpdateTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 // @Produce      json
 // @Param        id    path      int    true  "Todo ID"
 // @Success      200   {object}  MessageResponse
+// @Failure      401   {object}  ErrorResponse
 // @Failure      422   {object}  ErrorResponse
 // @Failure      404   {object}  ErrorResponse
 // @Failure      500   {object}  ErrorResponse
+// @Security     BearerAuth
 // @Router       /todo/{id} [delete]
 func NewDeleteTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {

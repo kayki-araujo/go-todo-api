@@ -21,6 +21,9 @@ import (
 // @description     A simple Todo API built with Gin and PostgreSQL.
 // @host            localhost:8087
 // @BasePath        /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

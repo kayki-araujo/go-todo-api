@@ -47,7 +47,8 @@ func Load() (*Config, error) {
 			Name:     os.Getenv("DB_NAME"),
 			SSLMode:  os.Getenv("DB_SSLMODE"),
 		},
-		Port: os.Getenv("APP_PORT"),
+		Port:      os.Getenv("APP_PORT"),
+		JWTSecret: os.Getenv("JWT_SECRET"),
 	}
 
 	return &config, nil

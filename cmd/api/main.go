@@ -6,6 +6,7 @@ import (
 	"todo_api/internal/config"
 	"todo_api/internal/database"
 	"todo_api/internal/handlers"
+	"todo_api/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,13 +35,21 @@ func main() {
 
 	router := gin.Default()
 
+	// Public — registered on router directly, no auth
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	router.POST("/auth/register", handlers.NewCreateUserHandler(pool))
+	router.POST("/auth/login", handlers.NewLoginHandler(pool, cfg))
 
-	router.GET("/todos", handlers.NewGetAllTodosHandler(pool))
-	router.POST("/todo", handlers.NewCreateTodoHandler(pool))
-	router.GET("/todo/:id", handlers.NewGetTodoHandler(pool))
-	router.PUT("/todo/:id", handlers.NewUpdateTodoHandler(pool))
-	router.DELETE("/todo/:id", handlers.NewDeleteTodoHandler(pool))
+	// Protected — isolated group with auth middleware
+	protected := router.Group("/")
+	protected.Use(middleware.NewAuthMiddleware(cfg))
+	{
+		protected.GET("/todos", handlers.NewGetAllTodosHandler(pool))
+		protected.POST("/todo", handlers.NewCreateTodoHandler(pool))
+		protected.GET("/todo/:id", handlers.NewGetTodoHandler(pool))
+		protected.PUT("/todo/:id", handlers.NewUpdateTodoHandler(pool))
+		protected.DELETE("/todo/:id", handlers.NewDeleteTodoHandler(pool))
+	}
 
 	if err := router.Run(":" + cfg.Port); err != nil {
 		log.Fatal("Server failed to start:", err)

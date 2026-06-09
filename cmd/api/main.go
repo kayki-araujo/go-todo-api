@@ -42,5 +42,7 @@ func main() {
 	router.PUT("/todo/:id", handlers.NewUpdateTodoHandler(pool))
 	router.DELETE("/todo/:id", handlers.NewDeleteTodoHandler(pool))
 
-	router.Run(":" + cfg.Port)
+	if err := router.Run(":" + cfg.Port); err != nil {
+		log.Fatal("Server failed to start:", err)
+	}
 }

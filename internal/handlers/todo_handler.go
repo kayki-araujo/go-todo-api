@@ -8,12 +8,17 @@ import (
 	"todo_api/internal/repository"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ErrorResponse struct {
 	Error string `json:"error"`
+}
+
+func NewErrorResponse(error string) ErrorResponse {
+	return ErrorResponse{
+		Error: error,
+	}
 }
 
 type CreateTodoInput struct {
@@ -39,20 +44,22 @@ type MessageResponse struct {
 // @Param        todo  body      CreateTodoInput  true  "Todo input"
 // @Success      201   {object}  models.Todo
 // @Failure      400   {object}  ErrorResponse
+// @Failure      401   {object}  ErrorResponse
 // @Failure      500   {object}  ErrorResponse
+// @Security     BearerAuth
 // @Router       /todo [post]
 func NewCreateTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var input CreateTodoInput
 
 		if err := ctx.ShouldBindBodyWithJSON(&input); err != nil {
-			ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusBadRequest, NewErrorResponse(err.Error()))
 			return
 		}
 
 		todo, err := repository.CreateTodo(ctx.Request.Context(), pool, input.Title, input.Completed)
 		if err != nil {
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusInternalServerError, NewErrorResponse(err.Error()))
 			return
 		}
 
@@ -66,13 +73,15 @@ func NewCreateTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 // @Tags         todos
 // @Produce      json
 // @Success      200  {array}   models.Todo
-// @Failure      500  {object}  ErrorResponse
+// @Failure      401   {object}  ErrorResponse
+// @Failure      500   {object}  ErrorResponse
+// @Security     BearerAuth
 // @Router       /todos [get]
 func NewGetAllTodosHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		todos, err := repository.GetAllTodos(ctx.Request.Context(), pool)
 		if err != nil {
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusInternalServerError, NewErrorResponse(err.Error()))
 			return
 		}
 
@@ -97,18 +106,18 @@ func NewGetTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
-			ctx.JSON(http.StatusUnprocessableEntity, ErrorResponse{Error: "Invalid todo ID"})
+			ctx.JSON(http.StatusUnprocessableEntity, NewErrorResponse("invalid todo id"))
 			return
 		}
 
 		todo, err := repository.GetTodoByID(ctx.Request.Context(), pool, id)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				ctx.JSON(http.StatusNotFound, ErrorResponse{Error: "Todo not found"})
+			if errors.Is(err, repository.ErrNotFound) {
+				ctx.JSON(http.StatusNotFound, NewErrorResponse("todo not found"))
 				return
 			}
 
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusInternalServerError, NewErrorResponse(err.Error()))
 			return
 		}
 
@@ -125,51 +134,35 @@ func NewGetTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 // @Param        id    path      int    true  "Todo ID"
 // @Param		 todo  body      UpdateTodoInput true "Todo input"
 // @Success      200   {object}  models.Todo
+// @Failure      401   {object}  ErrorResponse
 // @Failure      400   {object}  ErrorResponse
 // @Failure      404   {object}  ErrorResponse
 // @Failure      422   {object}  ErrorResponse
 // @Failure      500   {object}  ErrorResponse
+// @Security     BearerAuth
 // @Router       /todo/{id} [put]
 func NewUpdateTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		idStr := ctx.Param("id")
-
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
-			ctx.JSON(http.StatusUnprocessableEntity, ErrorResponse{Error: "Invalid todo ID"})
+			ctx.JSON(http.StatusUnprocessableEntity, NewErrorResponse("invalid todo id"))
 			return
 		}
 
 		var input UpdateTodoInput
 		if err := ctx.ShouldBindBodyWithJSON(&input); err != nil {
-			ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusBadRequest, NewErrorResponse(err.Error()))
 			return
 		}
 
-		existing, err := repository.GetTodoByID(ctx.Request.Context(), pool, id)
+		todo, err := repository.UpdateTodoById(ctx.Request.Context(), pool, id, input.Title, input.Completed)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				ctx.JSON(http.StatusNotFound, ErrorResponse{Error: "Todo not found"})
+			if errors.Is(err, repository.ErrNotFound) {
+				ctx.JSON(http.StatusNotFound, NewErrorResponse("todo not found"))
 				return
 			}
-
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
-			return
-		}
-
-		title := existing.Title
-		if input.Title != nil {
-			title = *input.Title
-		}
-
-		completed := existing.Completed
-		if input.Completed != nil {
-			completed = *input.Completed
-		}
-
-		todo, err := repository.UpdateTodoById(ctx.Request.Context(), pool, id, title, completed)
-		if err != nil {
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusInternalServerError, NewErrorResponse(err.Error()))
 			return
 		}
 
@@ -194,17 +187,17 @@ func NewDeleteTodoHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
-			ctx.JSON(http.StatusUnprocessableEntity, ErrorResponse{Error: "Invalid todo ID"})
+			ctx.JSON(http.StatusUnprocessableEntity, NewErrorResponse("invalid todo id"))
 			return
 		}
 
 		err = repository.DeleteTodoById(ctx.Request.Context(), pool, id)
 		if err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
-				ctx.JSON(http.StatusNotFound, ErrorResponse{Error: err.Error()})
+				ctx.JSON(http.StatusNotFound, NewErrorResponse(err.Error()))
 				return
 			}
-			ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+			ctx.JSON(http.StatusInternalServerError, NewErrorResponse(err.Error()))
 			return
 		}
 

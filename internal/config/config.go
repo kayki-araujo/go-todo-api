@@ -30,12 +30,12 @@ func (d DatabaseConfig) ToURL() string {
 type Config struct {
 	DatabaseConfig DatabaseConfig
 	Port           string
+	JWTSecret      string
 }
 
 func Load() (*Config, error) {
-	err := godotenv.Load()
-	if err != nil {
-		panic("Error: error on loading .env")
+	if err := godotenv.Load(); err != nil {
+		return nil, fmt.Errorf("loading .env: %w", err)
 	}
 
 	config := Config{

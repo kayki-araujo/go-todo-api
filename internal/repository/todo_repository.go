@@ -8,6 +8,7 @@ import (
 
 	"todo_api/internal/models"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -99,25 +100,30 @@ func GetTodoByID(ctx context.Context, pool *pgxpool.Pool, id int) (*models.Todo,
 		&todo.UpdatedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 
 	return &todo, nil
 }
 
-func UpdateTodoById(ctx context.Context, pool *pgxpool.Pool, id int, title string, completed bool) (*models.Todo, error) {
+func UpdateTodoById(ctx context.Context, pool *pgxpool.Pool, id int, title *string, completed *bool) (*models.Todo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	query := `
-		UPDATE todos
-		SET title = $1, completed = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $3
-		RETURNING id, title, completed, created_at, updated_at
-	`
+        UPDATE todos
+        SET
+            title      = COALESCE($1, title),
+            completed  = COALESCE($2, completed),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3
+        RETURNING id, title, completed, created_at, updated_at
+    `
 
 	var todo models.Todo
-
 	err := pool.QueryRow(ctx, query, title, completed, id).Scan(
 		&todo.ID,
 		&todo.Title,
@@ -126,6 +132,9 @@ func UpdateTodoById(ctx context.Context, pool *pgxpool.Pool, id int, title strin
 		&todo.UpdatedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 
